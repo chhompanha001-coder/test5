@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Wallet UI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Kantumruy Pro', sans-serif; background-color: #000000; color: white; }
+        .bento-card { border-radius: 2.5rem; transition: all 0.3s ease; }
+        .input-field { background: #1a1a1a; border: 1px solid #333; border-radius: 1rem; color: white; }
+        .input-field:focus { border-color: #b197fc; outline: none; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- ផ្នែកខាងឆ្វេង: Bento Grid Dashboard -->
+        <div class="lg:col-span-7 grid grid-cols-2 gap-4">
+            
+            <!-- កាតសមតុល្យ (Purple) -->
+            <div class="bento-card bg-[#b197fc] p-8 col-span-1 aspect-square flex flex-col justify-between text-black">
+                <div class="text-4xl font-bold">+</div>
+                <div>
+                    <h3 class="text-lg opacity-80">សមតុល្យសរុប</h3>
+                    <p id="totalBalance" class="text-3xl font-bold mt-2">$0.00</p>
+                </div>
+            </div>
+
+            <!-- កាតចំណាយសប្ដាហ៍ (Yellow) -->
+            <div class="bento-card bg-[#e9f582] p-8 col-span-1 aspect-square flex flex-col justify-between text-black">
+                <div class="text-4xl font-bold">↘</div>
+                <div>
+                    <h3 class="text-lg opacity-80">ចំណាយសប្ដាហ៍</h3>
+                    <p id="weeklyExpense" class="text-3xl font-bold mt-2">$0.00</p>
+                </div>
+            </div>
+
+            <!-- កាតចំណាយខែ (Dark Gray) -->
+            <div class="bento-card bg-[#1a1a1a] p-8 col-span-2 flex justify-between items-center border border-zinc-800">
+                <div>
+                    <h3 class="text-zinc-400">ចំណាយប្រចាំខែ</h3>
+                    <p id="monthlyExpense" class="text-4xl font-bold text-white mt-1">$0.00</p>
+                </div>
+                <div class="bg-[#b197fc] w-16 h-16 rounded-3xl flex items-center justify-center text-black font-bold text-2xl">
+                    S
+                </div>
+            </div>
+        </div>
+
+        <!-- ផ្នែកខាងស្តាំ: Form & History -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+            
+            <!-- Form បញ្ចូលទិន្នន័យ -->
+            <div class="bg-[#111] p-8 bento-card border border-zinc-800">
+                <h2 class="text-2xl font-bold mb-6">កត់ត្រាថ្មី</h2>
+                <form id="transactionForm" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="date" id="date" required class="input-field p-3 w-full">
+                        <select id="type" class="input-field p-3 w-full">
+                            <option value="income">ចំណូល (+)</option>
+                            <option value="expense">ចំណាយ (-)</option>
+                        </select>
+                    </div>
+                    <input type="text" id="category" placeholder="ចំណាត់ថ្នាក់ (ឧ. អាហារ)" required class="input-field p-3 w-full">
+                    <input type="number" id="amount" placeholder="ចំនួនទឹកប្រាក់ ($)" required class="input-field p-3 w-full text-xl font-bold">
+                    
+                    <button type="submit" class="w-full bg-white text-black py-4 rounded-2xl font-bold text-lg hover:bg-gray-200 transition">
+                        រក្សាទុកទិន្នន័យ
+                    </button>
+                </form>
+            </div>
+
+            <!-- ប្រវត្តិប្រតិបត្តិការ (Short List) -->
+            <div class="bg-[#111] p-6 bento-card border border-zinc-800 flex-grow">
+                <h3 class="text-zinc-400 mb-4">ប្រតិបត្តិការចុងក្រោយ</h3>
+                <div id="transactionList" class="space-y-4 max-h-[300px] overflow-y-auto pr-2">
+                    <!-- ទិន្នន័យនឹងបង្ហាញនៅទីនេះ -->
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        let transactions = JSON.parse(localStorage.getItem('my_transactions')) || [];
+
+        const form = document.getElementById('transactionForm');
+        const list = document.getElementById('transactionList');
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const transaction = {
+                id: Date.now(),
+                date: document.getElementById('date').value,
+                type: document.getElementById('type').value,
+                category: document.getElementById('category').value,
+                amount: parseFloat(document.getElementById('amount').value)
+            };
+            transactions.push(transaction);
+            saveAndRender();
+            form.reset();
+        });
+
+        function deleteTransaction(id) {
+            transactions = transactions.filter(t => t.id !== id);
+            saveAndRender();
+        }
+
+        function saveAndRender() {
+            localStorage.setItem('my_transactions', JSON.stringify(transactions));
+            render();
+        }
+
+        function render() {
+            list.innerHTML = '';
+            let total = 0, weeklyExp = 0, monthlyExp = 0;
+            const now = new Date();
+            const startOfWeek = new Date(now.setDate(now.getDate() - now.getDay()));
+            const currentMonth = new Date().getMonth();
+            const currentYear = new Date().getFullYear();
+
+            transactions.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            transactions.forEach(t => {
+                const tDate = new Date(t.date);
+                const isIncome = t.type === 'income';
+                
+                if (isIncome) total += t.amount;
+                else {
+                    total -= t.amount;
+                    if (tDate >= startOfWeek) weeklyExp += t.amount;
+                    if (tDate.getMonth() === currentMonth && tDate.getFullYear() === currentYear) monthlyExp += t.amount;
+                }
+
+                const item = document.createElement('div');
+                item.className = "flex justify-between items-center bg-[#1a1a1a] p-4 rounded-2xl border border-zinc-800";
+                item.innerHTML = `
+                    <div>
+                        <p class="font-bold">${t.category}</p>
+                        <p class="text-xs text-zinc-500">${t.date}</p>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <span class="${isIncome ? 'text-green-400' : 'text-red-400'} font-bold">
+                            ${isIncome ? '+' : '-'}$${t.amount.toFixed(2)}
+                        </span>
+                        <button onclick="deleteTransaction(${t.id})" class="text-zinc-600 hover:text-red-500">✕</button>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+
+            document.getElementById('totalBalance').innerText = `$${total.toFixed(2)}`;
+            document.getElementById('weeklyExpense').innerText = `$${weeklyExp.toFixed(2)}`;
+            document.getElementById('monthlyExpense').innerText = `$${monthlyExp.toFixed(2)}`;
+        }
+
+        render();
+    </script>
+</body>
+</html>
